@@ -1,0 +1,49 @@
+name: sejoura
+services:
+  cassandra:
+    image: cassandra:4.1
+    environment:
+      MAX_HEAP_SIZE: 768M
+      HEAP_NEWSIZE: 192M
+      CASSANDRA_CLUSTER_NAME: Sejoura
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    volumes: [cassandra_data:/var/lib/cassandra]
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT release_version FROM system.local'"]
+      interval: 15s
+      timeout: 12s
+      retries: 40
+      start_period: 60s
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      CASSANDRA_HOSTS: cassandra
+      CASSANDRA_RF: "1"
+      CASSANDRA_DC: datacenter1
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:${SEJOURA_PORT:-8080}:8080"]
+    depends_on:
+      cassandra: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health',timeout=6).read()"]
+      interval: 15s
+      timeout: 8s
+      retries: 20
+      start_period: 45s
+    restart: unless-stopped
+volumes:
+  cassandra_data:
+  redis_data:

@@ -1,0 +1,44 @@
+__pycache__/
+*.pyc
+*.sqlite3
+.venv/
+docs/screenshots/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Local databases and backups
+*.sqlite3
+*.db
+*.bak
+*.zip
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+tmp/
+temp/
+
+# Private validation evidence
+docs/ha_validation_result.json
+docs/ha_validation_result.md
+docs/ha_workspace_attempt.*
+docs/test-results*.txt
+docs/*-log.txt
+EMAIL_REMISE_FR.txt
+

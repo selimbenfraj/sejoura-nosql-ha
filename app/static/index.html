@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Séjoura — Votre prochain séjour</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="header">
+ <div class="nav container">
+  <a class="brand" href="#accueil" aria-label="Séjoura accueil"><span class="brand-mark">s.</span><span>séjoura<span class="brand-dot">.</span></span></a>
+  <nav aria-label="Navigation principale">
+   <a href="#accueil" data-nav="accueil">Explorer</a>
+   <a href="#favoris" data-nav="favoris"><span aria-hidden="true">♡</span> Favoris</a>
+   <a href="#panier" data-nav="panier"><span aria-hidden="true">▢</span> Panier <span id="cart-count" class="count">0</span></a>
+   <button id="account-nav" class="btn small dark">Se connecter</button>
+  </nav>
+ </div>
+</header>
+<div id="environment" class="status-bar" role="status">Connexion au service…</div>
+<main id="app" class="container" aria-live="polite"></main>
+<footer class="container footer"><a class="brand" href="#accueil"><span class="brand-mark">s.</span>séjoura.</a><span>Projet académique • Catalogue fictif • Aucun paiement réel</span><a href="#technique">Architecture technique</a></footer>
+<dialog id="auth-dialog"><div id="auth-content"></div></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+</body></html>

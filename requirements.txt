@@ -1,0 +1,2 @@
+cassandra-driver>=3.29,<4
+redis>=5,<7

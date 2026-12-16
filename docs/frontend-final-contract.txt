@@ -1,0 +1,1 @@
+PASS: actual JavaScript API calls and templates — home, search, details, account, favorites, cart, checkout, retry, cancellation, live health and escaping.

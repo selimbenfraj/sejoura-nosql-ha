@@ -1,0 +1,139 @@
+name: sejoura-ha
+# Redis addresses must remain resolvable even when a container is stopped.
+# Keep Cassandra on the original project network and its existing volumes.
+x-ha-hosts: &ha-hosts
+  redis-master: "172.30.50.11"
+  redis-replica: "172.30.50.12"
+  sentinel1: "172.30.50.21"
+  sentinel2: "172.30.50.22"
+  sentinel3: "172.30.50.23"
+x-cassandra: &cass
+  image: cassandra:4.1
+  environment:
+    MAX_HEAP_SIZE: 1024M
+    HEAP_NEWSIZE: 256M
+    CASSANDRA_CLUSTER_NAME: SejouraHA
+    CASSANDRA_DC: datacenter1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    CASSANDRA_SEEDS: cassandra1
+  healthcheck:
+    test: ["CMD-SHELL", "cqlsh -e 'SELECT release_version FROM system.local'"]
+    interval: 15s
+    timeout: 12s
+    retries: 40
+    start_period: 60s
+  restart: unless-stopped
+x-sentinel: &sentinel
+  image: redis:7-alpine
+  command: ["/bin/sh","/opt/sejoura/sentinel-entrypoint.sh"]
+  healthcheck:
+    test: ["CMD","redis-cli","-p","26379","ping"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+  restart: unless-stopped
+services:
+  cassandra1:
+    <<: *cass
+    volumes: [c1:/var/lib/cassandra]
+  cassandra2:
+    <<: *cass
+    depends_on: {cassandra1: {condition: service_healthy}}
+    volumes: [c2:/var/lib/cassandra]
+  cassandra3:
+    <<: *cass
+    depends_on: {cassandra2: {condition: service_healthy}}
+    volumes: [c3:/var/lib/cassandra]
+  redis-master:
+    extra_hosts: *ha-hosts
+    networks:
+      redis-ha: {ipv4_address: 172.30.50.11}
+    image: redis:7-alpine
+    command: ["/bin/sh","/opt/sejoura/redis-ha-entrypoint.sh"]
+    environment:
+      REDIS_SERVICE_NAME: redis-master
+      REDIS_INITIAL_ROLE: primary
+    volumes: ["./ops/redis-ha-entrypoint.sh:/opt/sejoura/redis-ha-entrypoint.sh:ro","./ops/ha-addresses.sh:/opt/sejoura/ha-addresses.sh:ro","r1:/data"]
+    healthcheck: &redis-health
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis-replica:
+    extra_hosts: *ha-hosts
+    networks:
+      redis-ha: {ipv4_address: 172.30.50.12}
+    image: redis:7-alpine
+    command: ["/bin/sh","/opt/sejoura/redis-ha-entrypoint.sh"]
+    environment:
+      REDIS_SERVICE_NAME: redis-replica
+      REDIS_INITIAL_ROLE: replica
+    volumes: ["./ops/redis-ha-entrypoint.sh:/opt/sejoura/redis-ha-entrypoint.sh:ro","./ops/ha-addresses.sh:/opt/sejoura/ha-addresses.sh:ro","r2:/data"]
+    healthcheck: *redis-health
+    restart: unless-stopped
+  sentinel1:
+    <<: *sentinel
+    extra_hosts: *ha-hosts
+    networks:
+      redis-ha: {ipv4_address: 172.30.50.21}
+    environment:
+      SENTINEL_NAME: sentinel1
+    volumes: ["./ops/sentinel.conf:/etc/sejoura/sentinel.conf:ro","./ops/sentinel-entrypoint.sh:/opt/sejoura/sentinel-entrypoint.sh:ro","./ops/ha-addresses.sh:/opt/sejoura/ha-addresses.sh:ro","s1:/data"]
+  sentinel2:
+    <<: *sentinel
+    extra_hosts: *ha-hosts
+    networks:
+      redis-ha: {ipv4_address: 172.30.50.22}
+    environment:
+      SENTINEL_NAME: sentinel2
+    volumes: ["./ops/sentinel.conf:/etc/sejoura/sentinel.conf:ro","./ops/sentinel-entrypoint.sh:/opt/sejoura/sentinel-entrypoint.sh:ro","./ops/ha-addresses.sh:/opt/sejoura/ha-addresses.sh:ro","s2:/data"]
+  sentinel3:
+    <<: *sentinel
+    extra_hosts: *ha-hosts
+    networks:
+      redis-ha: {ipv4_address: 172.30.50.23}
+    environment:
+      SENTINEL_NAME: sentinel3
+    volumes: ["./ops/sentinel.conf:/etc/sejoura/sentinel.conf:ro","./ops/sentinel-entrypoint.sh:/opt/sejoura/sentinel-entrypoint.sh:ro","./ops/ha-addresses.sh:/opt/sejoura/ha-addresses.sh:ro","s3:/data"]
+  app:
+    extra_hosts: *ha-hosts
+    networks:
+      default: {}
+      redis-ha: {}
+    build: .
+    environment:
+      CASSANDRA_HOSTS: cassandra1,cassandra2,cassandra3
+      CASSANDRA_RF: "3"
+      CASSANDRA_DC: datacenter1
+      REDIS_SENTINELS: 172.30.50.21:26379,172.30.50.22:26379,172.30.50.23:26379
+    ports: ["127.0.0.1:${SEJOURA_PORT:-8080}:8080"]
+    depends_on:
+      cassandra1: {condition: service_healthy}
+      cassandra2: {condition: service_healthy}
+      cassandra3: {condition: service_healthy}
+      sentinel1: {condition: service_healthy}
+      sentinel2: {condition: service_healthy}
+      sentinel3: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health',timeout=6).read()"]
+      interval: 15s
+      timeout: 8s
+      retries: 20
+      start_period: 45s
+    restart: unless-stopped
+networks:
+  redis-ha:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+volumes:
+  c1:
+  c2:
+  c3:
+  r1:
+  r2:
+  s1:
+  s2:
+  s3:
