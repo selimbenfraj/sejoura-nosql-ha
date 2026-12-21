@@ -1,6 +1,6 @@
 > **Correctif HA du 16/12/2026 :** lire [DEMARRAGE_CORRIGE.md](DEMARRAGE_CORRIGE.md) avant de démarrer. Les instructions de migration conservent les volumes et Cassandra. Les anciennes affirmations de test se rapportent aux versions précédentes.
 
-# Séjoura 2.0 — Complete Cassandra + Redis rental project
+# Séjoura — Complete Cassandra + Redis rental project
 
 **Academic application, fictional properties, simulated reservations and notifications.**
 No payment processing or external e-mail delivery. Source code is included, not just a mockup.
